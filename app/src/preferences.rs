@@ -77,6 +77,8 @@ mod imp {
         #[template_child]
         pub genres_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
+        pub musicbrainz_ids_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
         pub replaygain_row: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub acoustid_row: TemplateChild<adw::PasswordEntryRow>,
@@ -167,6 +169,7 @@ impl PreferencesDialog {
         bind("embed-front-cover", imp.embed_cover_row.upcast_ref(), "active");
         bind("save-cover-file", imp.cover_file_row.upcast_ref(), "active");
         bind("genres-from-discogs", imp.genres_row.upcast_ref(), "active");
+        bind("musicbrainz-ids-for-discogs", imp.musicbrainz_ids_row.upcast_ref(), "active");
         bind("compute-replaygain", imp.replaygain_row.upcast_ref(), "active");
         bind("ffmpeg-override-path", imp.ffmpeg_row.upcast_ref(), "text");
         bind("cddb-server-enabled", imp.cddb_row.upcast_ref(), "active");

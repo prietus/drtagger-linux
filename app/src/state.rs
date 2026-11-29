@@ -265,6 +265,7 @@ impl AppState {
             embed_cover_max_pixels: s.int("embed-cover-max-pixels").max(300) as u32,
             save_cover_file: s.boolean("save-cover-file"),
             write_genres_from_discogs: s.boolean("genres-from-discogs"),
+            musicbrainz_ids_for_discogs: s.boolean("musicbrainz-ids-for-discogs"),
             compute_replay_gain: s.boolean("compute-replaygain"),
             ffmpeg_override_path: s.string("ffmpeg-override-path").into(),
             cddb_server_enabled: s.boolean("cddb-server-enabled"),

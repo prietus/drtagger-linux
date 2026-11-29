@@ -24,6 +24,13 @@ pub struct TagContext {
     /// files are.
     pub album_only: bool,
     pub media_override: Option<String>,
+    /// The MusicBrainz release a Discogs candidate is linked to on
+    /// MusicBrainz: its IDs are written beside DISCOGS_RELEASE_ID. Track IDs
+    /// only when `linked_media` is set: the linked release's media, given
+    /// only when they line up disc by disc and track by track with the ones
+    /// the files map to.
+    pub linked_musicbrainz: Option<Candidate>,
+    pub linked_media: Option<Vec<CandidateMedium>>,
 }
 
 impl Default for TagContext {
@@ -39,6 +46,8 @@ impl Default for TagContext {
             include_discogs_credits: true,
             album_only: false,
             media_override: None,
+            linked_musicbrainz: None,
+            linked_media: None,
         }
     }
 }
@@ -53,7 +62,11 @@ impl PicardMapper {
         t.set(field::ALBUM, Some(&c.title));
         t.set(field::ALBUM_ARTIST, Some(&c.artist));
         t.set(field::ALBUM_ARTIST_SORT, c.artist_sort().as_deref());
-        for id in c.artist_ids() {
+        let album_artist_ids = match &context.linked_musicbrainz {
+            Some(mb) if c.artist_ids().is_empty() => mb.artist_ids(),
+            _ => c.artist_ids(),
+        };
+        for id in album_artist_ids {
             t.add(field::MB_ALBUM_ARTIST_ID, Some(&id));
         }
         if let Some(original) = &c.first_release_date {
@@ -64,7 +77,11 @@ impl PicardMapper {
             t.set(field::DATE, c.first_release_date.as_deref().or(c.year.as_deref()));
             t.set(
                 field::MB_RELEASE_GROUP_ID,
-                if c.source == Source::Musicbrainz { c.release_group_id.as_deref() } else { None },
+                if c.source == Source::Musicbrainz {
+                    c.release_group_id.as_deref()
+                } else {
+                    context.linked_musicbrainz.as_ref().and_then(|mb| mb.release_group_id.as_deref())
+                },
             );
         } else {
             Self::edition_tags(&mut t, c, context);
@@ -114,7 +131,13 @@ impl PicardMapper {
                 t.set(field::MB_ALBUM_ID, Some(&c.provider_id));
                 t.set(field::MB_RELEASE_GROUP_ID, c.release_group_id.as_deref());
             }
-            Source::Discogs => t.set(field::DISCOGS_RELEASE_ID, Some(&c.provider_id)),
+            Source::Discogs => {
+                t.set(field::DISCOGS_RELEASE_ID, Some(&c.provider_id));
+                if let Some(mb) = &context.linked_musicbrainz {
+                    t.set(field::MB_ALBUM_ID, Some(&mb.provider_id));
+                    t.set(field::MB_RELEASE_GROUP_ID, mb.release_group_id.as_deref());
+                }
+            }
             Source::Acoustid => {}
         }
         t.set(field::MB_DISC_ID, context.musicbrainz_disc_id.as_deref());
@@ -132,7 +155,8 @@ impl PicardMapper {
         for (disc_index, medium) in list.iter().enumerate() {
             if index < cursor + medium.tracks.len() {
                 let mut t = Self::album_tags(c, media, context);
-                Self::fill(&mut t, &medium.tracks[index - cursor], medium, disc_index + 1, index, c, context);
+                let at = (disc_index + 1, index - cursor);
+                Self::fill(&mut t, &medium.tracks[index - cursor], medium, at, index, c, context);
                 return Some(t);
             }
             cursor += medium.tracks.len();
@@ -155,7 +179,7 @@ impl PicardMapper {
         }
         let index = list[..disc - 1].iter().map(|m| m.tracks.len()).sum::<usize>() + track;
         let mut t = Self::album_tags(c, media, context);
-        Self::fill(&mut t, &list[disc - 1].tracks[track], &list[disc - 1], disc, index, c, context);
+        Self::fill(&mut t, &list[disc - 1].tracks[track], &list[disc - 1], (disc, track), index, c, context);
         Some(t)
     }
 
@@ -163,7 +187,7 @@ impl PicardMapper {
         t: &mut TagSet,
         track: &CandidateTrack,
         medium: &CandidateMedium,
-        disc_number: usize,
+        (disc_number, track_index): (usize, usize),
         index: usize,
         c: &Candidate,
         context: &TagContext,
@@ -196,6 +220,26 @@ impl PicardMapper {
             t.set(field::MB_TRACK_ID, track.recording_id.as_deref());
             if !context.album_only {
                 t.set(field::MB_RELEASE_TRACK_ID, track.track_id.as_deref());
+            }
+        } else if let Some(mb_track) = context
+            .linked_media
+            .as_ref()
+            .and_then(|linked| linked.get(disc_number - 1))
+            .and_then(|m| m.tracks.get(track_index))
+        {
+            t.set(field::MB_TRACK_ID, mb_track.recording_id.as_deref());
+            if !context.album_only {
+                t.set(field::MB_RELEASE_TRACK_ID, mb_track.track_id.as_deref());
+            }
+            if !credits.iter().any(|c| c.artist_id.is_some()) {
+                let mb_credits = if mb_track.artist_credits.is_empty() {
+                    context.linked_musicbrainz.as_ref().map(|mb| mb.artist_credits.as_slice()).unwrap_or_default()
+                } else {
+                    mb_track.artist_credits.as_slice()
+                };
+                for id in mb_credits.iter().filter_map(|c| c.artist_id.as_deref()) {
+                    t.add(field::MB_ARTIST_ID, Some(id));
+                }
             }
         }
         for work in &track.works {
@@ -394,6 +438,30 @@ mod tests {
         assert!(second.get(field::PERFORMER).is_empty());
         assert!(PicardMapper::track_tags(&c, &c.media, 2, &ctx).is_none());
         assert_eq!(PicardMapper::normalized_role("Guitar [Acoustic]"), "acoustic guitar");
+    }
+
+    #[test]
+    fn discogs_release_gets_the_linked_musicbrainz_ids() {
+        let mut discogs = Candidate::new(Source::Discogs, "406222", "Kind of Blue", "Miles Davis");
+        discogs.tracks = vec![CandidateTrack::new(1, "So What"), CandidateTrack::new(2, "Freddie Freeloader")];
+        let mb = candidate();
+        let mut ctx =
+            TagContext { linked_media: Some(mb.media.clone()), linked_musicbrainz: Some(mb), ..Default::default() };
+        let t = PicardMapper::track_tags_by_disc(&discogs, &[], 1, 1, &ctx).unwrap();
+        assert_eq!(t.first(field::DISCOGS_RELEASE_ID), Some("406222"));
+        assert_eq!(t.first(field::MB_ALBUM_ID), Some("rel-1"));
+        assert_eq!(t.first(field::MB_RELEASE_GROUP_ID), Some("rg-1"));
+        assert_eq!(t.first(field::MB_TRACK_ID), Some("rec-2"));
+        assert_eq!(t.first(field::MB_RELEASE_TRACK_ID), Some("trk-2"));
+        assert_eq!(t.get(field::MB_ARTIST_ID), ["art-1"]);
+        assert_eq!(t.get(field::MB_ALBUM_ARTIST_ID), ["art-1"]);
+        assert_eq!(t.first(field::TITLE), Some("Freddie Freeloader"), "the Discogs fields stay");
+        // A linked release whose tracklist does not line up: album IDs only.
+        ctx.linked_media = None;
+        let album_only = PicardMapper::track_tags_by_disc(&discogs, &[], 1, 0, &ctx).unwrap();
+        assert_eq!(album_only.first(field::MB_ALBUM_ID), Some("rel-1"));
+        assert_eq!(album_only.first(field::MB_TRACK_ID), None);
+        assert!(album_only.get(field::MB_ARTIST_ID).is_empty());
     }
 
     #[test]

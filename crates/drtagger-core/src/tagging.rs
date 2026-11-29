@@ -9,7 +9,7 @@ use crate::settings::Settings;
 use crate::store::{AlbumRecord, AlbumState, Store, now_ms};
 use identifykit::{ArtworkOption, CoverArtFetcher, FetchedArtwork, LocalFormat, MatchScorer};
 use librarykit::{AlbumKind, DetectedAlbum};
-use providerkit::{Candidate, CandidateMedium, DiscogsClient, MusicBrainzClient, Source};
+use providerkit::{ArtistCredit, Candidate, CandidateMedium, CandidateTrack, DiscogsClient, MusicBrainzClient, Source};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -258,6 +258,8 @@ fn refresh_details(m: &mut AlbumRecord) {
 #[derive(Default)]
 pub struct Tagger {
     details: Mutex<HashMap<String, Candidate>>,
+    /// Discogs release id → the MusicBrainz releases linked to it.
+    linked: Mutex<HashMap<String, Vec<Candidate>>>,
     cover_distances: Mutex<HashMap<String, f32>>,
 }
 
@@ -296,6 +298,24 @@ impl Tagger {
         Some(full)
     }
 
+    /// The MusicBrainz releases (with their tracklists) that link to a
+    /// Discogs release; a few at most, a failed lookup is just none.
+    fn linked_musicbrainz(&self, discogs_id: &str) -> Vec<Candidate> {
+        if let Some(found) = self.linked.lock().unwrap().get(discogs_id) {
+            return found.clone();
+        }
+        let client = MusicBrainzClient::new(USER_AGENT);
+        let Ok(ids) = client.release_ids_for_discogs(discogs_id) else { return vec![] };
+        let found: Vec<Candidate> = ids
+            .iter()
+            .take(3)
+            .filter_map(|id| client.release_detail(id).ok())
+            .filter(|c| !c.all_tracks_is_empty())
+            .collect();
+        self.linked.lock().unwrap().insert(discogs_id.to_string(), found.clone());
+        found
+    }
+
     /// The plan for the leader's chosen release over every member's files.
     /// `bulk`: a batch over many albums. A cover the files have stays, a
     /// missing one is never embedded, and artwork is looked up only when
@@ -314,7 +334,7 @@ impl Tagger {
             return Err(tr("No audio files to tag."));
         }
         activity(Activity::new(tr("Reading tags…"), None));
-        let candidate = if candidate.all_tracks_is_empty() {
+        let mut candidate = if candidate.all_tracks_is_empty() {
             activity(Activity::new(tr("Fetching release details…"), None));
             let full = self.with_tracklist(candidate, settings).ok_or_else(|| {
                 tr("The tracklist of this release could not be downloaded; try again or choose another release.")
@@ -327,7 +347,7 @@ impl Tagger {
 
         let identification = leader.identification();
         let local_format = identification.as_ref().map_or(LocalFormat::Unknown, |i| i.signals.local_format());
-        let media = MatchScorer::relevant_media(&candidate, local_format);
+        let mut media = MatchScorer::relevant_media(&candidate, local_format);
         let media_list = if media.is_empty() {
             vec![CandidateMedium::new(1, None, None, candidate.tracks.clone(), vec![], None)]
         } else {
@@ -377,10 +397,97 @@ impl Tagger {
             }
         }
 
+        let reads: Vec<_> = targets.iter().map(|t| (t, TaggedFile::read_for_preview(&t.path))).collect();
+
+        // A release without a usable tracklist (Discogs lists some Esoteric
+        // boxes with one line per opera): when every disc is a SACD image,
+        // its extracted files carry the disc text, so the tracks come from
+        // them and only the album fields from the release.
+        let local_disc_count = targets.iter().map(|t| t.disc).max().unwrap_or(1).max(1);
+        let release_total: usize = media_list.iter().map(|m| m.tracks.len()).sum();
+        let unusable = (media_list.len() as i64) < local_disc_count || release_total * 2 < targets.len();
+        if unusable && members.iter().all(|m| m.kind == AlbumKind::SacdIso) {
+            let mut by_disc: BTreeMap<i64, Vec<CandidateTrack>> = BTreeMap::new();
+            for (t, read) in &reads {
+                let tags = read.as_ref().ok().map(|c| &c.tags);
+                let title = tags.and_then(|g| g.first(field::TITLE)).map(str::to_string).unwrap_or_else(|| {
+                    t.path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                });
+                let artist = tags.and_then(|g| g.first(field::ARTIST)).map(str::to_string);
+                let mut track = CandidateTrack::new(t.track as i64 + 1, &title);
+                if let Some(a) = &artist {
+                    track.artist_credits = vec![ArtistCredit::new(a)];
+                }
+                track.artist = artist;
+                by_disc.entry(t.disc).or_default().push(track);
+            }
+            let discs: Vec<CandidateMedium> = (1..=local_disc_count)
+                .map(|d| {
+                    let mut tracks = by_disc.remove(&d).unwrap_or_default();
+                    tracks.sort_by_key(|t| t.position);
+                    CandidateMedium::new(d, Some("SACD".into()), None, tracks, vec![], None)
+                })
+                .collect();
+            candidate = candidate.replacing_tracklist(discs.clone());
+            media = discs;
+            warnings = vec![trf(
+                "The release lists {} track(s) for {} files: album fields come from the release, track titles and artists from the discs themselves.",
+                &[&release_total, &targets.len()],
+            )];
+        }
+
+        let mut linked_log = vec![];
+        if candidate.source == Source::Discogs && settings.musicbrainz_ids_for_discogs {
+            activity(Activity::new(tr("Looking for the linked MusicBrainz release…"), None));
+            let linked = self.linked_musicbrainz(&candidate.provider_id);
+            let tracks_list = if media.is_empty() {
+                vec![CandidateMedium::new(1, None, None, candidate.tracks.clone(), vec![], None)]
+            } else {
+                media.clone()
+            };
+            let layout = |mb: &Candidate| {
+                let m = MatchScorer::relevant_media(mb, local_format);
+                if m.is_empty() {
+                    vec![CandidateMedium::new(1, None, None, mb.tracks.clone(), vec![], None)]
+                } else {
+                    m
+                }
+            };
+            let lines_up = |mb: &Candidate| {
+                let m = layout(mb);
+                m.len() == tracks_list.len()
+                    && m.iter().zip(&tracks_list).all(|(a, b)| a.tracks.len() == b.tracks.len())
+            };
+            let fitting: Vec<&Candidate> = linked.iter().filter(|mb| lines_up(mb)).collect();
+            if let [mb] = fitting.as_slice() {
+                context.linked_media = Some(layout(mb));
+                context.linked_musicbrainz = Some((*mb).clone());
+                linked_log.push(format!(
+                    "MusicBrainz: release {} is linked to this Discogs release; its album, recording and track IDs are written.",
+                    mb.provider_id
+                ));
+            } else if let [mb] = linked.as_slice() {
+                context.linked_musicbrainz = Some(mb.clone());
+                warnings.push(tr(
+                    "The MusicBrainz release linked to this Discogs release lists other discs or tracks: only its album IDs are written.",
+                ));
+                linked_log.push(format!(
+                    "MusicBrainz: release {} is linked to this Discogs release but its tracklist differs; album IDs only.",
+                    mb.provider_id
+                ));
+            } else if linked.len() > 1 {
+                linked_log.push(format!(
+                    "MusicBrainz: {} releases are linked to this Discogs release and none stands out; no MBIDs written.",
+                    linked.len()
+                ));
+            }
+            activity(Activity::new(tr("Reading tags…"), None));
+        }
+
         let mut tracks = vec![];
         let mut local_cover: Option<Vec<u8>> = None;
-        for t in &targets {
-            match TaggedFile::read_for_preview(&t.path) {
+        for (t, read) in reads {
+            match read {
                 Err(e) => warnings.push(format!("{}: {e}", file_name(&t.path))),
                 Ok(contents) => {
                     if local_cover.is_none() {
@@ -426,7 +533,7 @@ impl Tagger {
             cover: None,
             embed_cover: !bulk,
             warnings,
-            log: vec![],
+            log: linked_log,
         };
         // Files that already have a front cover keep it unless one is chosen.
         let keep_cover = leader.cover_option_id.is_none()
@@ -463,7 +570,7 @@ impl Tagger {
                 }
             }
             plan.artwork_options = options;
-            plan.log = log.into_inner().unwrap();
+            plan.log.extend(log.into_inner().unwrap());
         }
         if let Some(local) = local_cover.or_else(|| folder_cover(detected.as_ref())) {
             let key = format!("{}\u{1}{}", leader.path.display(), candidate.id());

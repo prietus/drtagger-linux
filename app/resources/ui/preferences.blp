@@ -153,6 +153,11 @@ template $DrtaggerPreferencesDialog: Adw.PreferencesDialog {
         title: _("Genres From Discogs");
       }
 
+      Adw.SwitchRow musicbrainz_ids_row {
+        title: _("MusicBrainz IDs for Discogs Releases");
+        subtitle: _("When MusicBrainz links the release: album IDs always, recording and track IDs when the tracklists match");
+      }
+
       Adw.SwitchRow replaygain_row {
         title: _("ReplayGain on Apply");
         subtitle: _("Measure EBU R128 loudness when the files have none");

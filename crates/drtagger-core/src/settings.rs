@@ -23,6 +23,8 @@ pub struct Settings {
     pub embed_cover_max_pixels: u32,
     pub save_cover_file: bool,
     pub write_genres_from_discogs: bool,
+    /// A Discogs release linked from a MusicBrainz one also gets its MBIDs.
+    pub musicbrainz_ids_for_discogs: bool,
     pub compute_replay_gain: bool,
     /// ffmpeg used instead of the bundled one; empty: the bundled one.
     pub ffmpeg_override_path: String,
@@ -47,6 +49,7 @@ impl Default for Settings {
             embed_cover_max_pixels: 1500,
             save_cover_file: true,
             write_genres_from_discogs: true,
+            musicbrainz_ids_for_discogs: true,
             compute_replay_gain: true,
             ffmpeg_override_path: String::new(),
             cddb_server_enabled: false,

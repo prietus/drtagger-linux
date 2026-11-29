@@ -339,7 +339,7 @@ msgstr ""
 msgid "Compare covers"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:472
+#: crates/drtagger-core/src/tagging.rs:511
 msgid "Comparing covers…"
 msgstr ""
 
@@ -348,8 +348,8 @@ msgstr ""
 msgid "Confident match"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:687
-#: crates/drtagger-core/src/tagging.rs:748
+#: crates/drtagger-core/src/tagging.rs:726
+#: crates/drtagger-core/src/tagging.rs:787
 #, rust-format
 msgid "Could not move files into the library: {}"
 msgstr ""
@@ -837,11 +837,11 @@ msgstr ""
 msgid "Log ({} lines)"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:437
+#: crates/drtagger-core/src/tagging.rs:476
 msgid "Looking for artwork…"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:575
+#: crates/drtagger-core/src/tagging.rs:614
 #, rust-format
 msgid "Loudness measurement failed: {}"
 msgstr ""
@@ -866,8 +866,8 @@ msgstr ""
 msgid "Measure EBU R128 loudness when the files have none"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:556
-#: crates/drtagger-core/src/tagging.rs:560
+#: crates/drtagger-core/src/tagging.rs:595
+#: crates/drtagger-core/src/tagging.rs:599
 msgid "Measuring loudness…"
 msgstr ""
 
@@ -933,7 +933,7 @@ msgstr ""
 msgid "No candidates"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:412
+#: crates/drtagger-core/src/tagging.rs:451
 msgid "No file could be read."
 msgstr ""
 
@@ -1043,7 +1043,7 @@ msgid "Organize After Apply"
 msgstr ""
 
 #: app/src/actions.rs:390
-#: crates/drtagger-core/src/tagging.rs:646
+#: crates/drtagger-core/src/tagging.rs:685
 msgid "Organizing files…"
 msgstr ""
 
@@ -1466,7 +1466,7 @@ msgstr ""
 msgid "The album is no longer detected at this path."
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:479
+#: crates/drtagger-core/src/tagging.rs:518
 msgid "The album's cover does not look like this release's: check that it is the same edition."
 msgstr ""
 
@@ -1488,6 +1488,11 @@ msgstr ""
 
 #: app/src/image_viewer.rs:41
 msgid "The image could not be read"
+msgstr ""
+
+#: crates/drtagger-core/src/tagging.rs:413
+#, rust-format
+msgid "The release lists {} track(s) for {} files: album fields come from the release, track titles and artists from the discs themselves."
 msgstr ""
 
 #: crates/drtagger-core/src/tagging.rs:320
@@ -1609,8 +1614,8 @@ msgstr ""
 msgid "Writing tags"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:518
-#: crates/drtagger-core/src/tagging.rs:611
+#: crates/drtagger-core/src/tagging.rs:557
+#: crates/drtagger-core/src/tagging.rs:650
 msgid "Writing tags…"
 msgstr ""
 
@@ -1906,8 +1911,23 @@ msgstr ""
 msgid "{} × {} px"
 msgstr ""
 
-#: crates/drtagger-core/src/tagging.rs:499
+#: crates/drtagger-core/src/tagging.rs:538
 #, rust-format
 msgid "{}: could not be downloaded."
 msgstr ""
 
+#: app/resources/ui/preferences.blp
+msgid "MusicBrainz IDs for Discogs Releases"
+msgstr ""
+
+#: app/resources/ui/preferences.blp
+msgid "When MusicBrainz links the release: album IDs always, recording and track IDs when the tracklists match"
+msgstr ""
+
+#: crates/drtagger-core/src/tagging.rs
+msgid "Looking for the linked MusicBrainz release…"
+msgstr ""
+
+#: crates/drtagger-core/src/tagging.rs
+msgid "The MusicBrainz release linked to this Discogs release lists other discs or tracks: only its album IDs are written."
+msgstr ""

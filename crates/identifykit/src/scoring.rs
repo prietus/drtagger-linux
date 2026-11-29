@@ -310,7 +310,7 @@ impl MatchScorer {
             reasons.push(format!("Barcode {barcode} matches"));
         }
         let cand_catalogs: Vec<String> =
-            candidate.catalog_numbers().iter().map(|c| CatalogNumberParser::normalize(c)).collect();
+            candidate.matching_catalog_numbers().iter().map(|c| CatalogNumberParser::normalize(c)).collect();
         if let Some(hit) = signals.unique_catalog_numbers().into_iter().find(|local| {
             let n = CatalogNumberParser::normalize(local);
             !n.is_empty() && cand_catalogs.iter().any(|c| Self::catalogs_meet(c, &n))
@@ -536,7 +536,8 @@ impl MatchScorer {
         {
             return false;
         }
-        let mine: Vec<String> = candidate.catalog_numbers().iter().map(|c| CatalogNumberParser::normalize(c)).collect();
+        let mine: Vec<String> =
+            candidate.matching_catalog_numbers().iter().map(|c| CatalogNumberParser::normalize(c)).collect();
         !catalogs.iter().any(|local| mine.iter().any(|m| Self::catalogs_meet(m, local)))
     }
 
@@ -619,7 +620,11 @@ impl MatchScorer {
             return true;
         }
         let set = |c: &Candidate| -> HashSet<String> {
-            c.catalog_numbers().iter().map(|x| CatalogNumberParser::normalize(x)).filter(|x| !x.is_empty()).collect()
+            c.matching_catalog_numbers()
+                .iter()
+                .map(|x| CatalogNumberParser::normalize(x))
+                .filter(|x| !x.is_empty())
+                .collect()
         };
         !set(a).is_disjoint(&set(b))
     }

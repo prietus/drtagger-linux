@@ -318,6 +318,31 @@ impl Candidate {
         self.media.iter().flat_map(|m| m.disc_ids.iter().cloned()).collect()
     }
 
+    /// Catalog numbers to compare a disc's with: "&" and ";" join numbers
+    /// as "," does, and a range written the Japanese way ("ESSD-90109/13",
+    /// "TOGE-12061~3") stands for every number in it. Tags keep the
+    /// release's own spelling (`catalog_numbers`).
+    pub fn matching_catalog_numbers(&self) -> Vec<String> {
+        self.catalog_number
+            .as_deref()
+            .unwrap_or("")
+            .split([',', '&', ';', '•', '·'])
+            .map(|s| crate::trim_whitespaces(s).to_string())
+            .filter(|s| !s.is_empty())
+            .flat_map(|s| expanding_range(&s))
+            .collect()
+    }
+
+    /// The same release with another tracklist (what the discs themselves
+    /// list when the release's own is missing or unusable).
+    pub fn replacing_tracklist(&self, media: Vec<CandidateMedium>) -> Candidate {
+        let mut c = self.clone();
+        c.tracks = media.iter().flat_map(|m| m.tracks.clone()).collect();
+        c.track_count = Some(c.tracks.len() as i64);
+        c.media = media;
+        c
+    }
+
     /// Catalog numbers as MusicBrainz stores them, split on the joiner used
     /// when several labels are credited.
     pub fn catalog_numbers(&self) -> Vec<String> {
@@ -363,5 +388,67 @@ mod tests {
         let old = r#"{"source":"musicbrainz","providerID":"x","title":"T","artist":"A","tracks":[{"position":1,"title":"a"}]}"#;
         let c: Candidate = serde_json::from_str(old).unwrap();
         assert!(c.artist_credits.is_empty() && c.tracks[0].isrcs.is_empty());
+    }
+}
+
+fn expanding_range(s: &str) -> Vec<String> {
+    let Some(sep) = s.rfind(['/', '~']) else { return vec![s.to_string()] };
+    let head = crate::trim_whitespaces(&s[..sep]);
+    let tail = crate::trim_whitespaces(&s[sep + 1..]);
+    let width = head.chars().rev().take_while(|c| c.is_ascii_digit()).count();
+    if width == 0 || tail.is_empty() || tail.len() > width || !tail.chars().all(|c| c.is_ascii_digit()) {
+        return vec![s.to_string()];
+    }
+    let (prefix, first) = head.split_at(head.len() - width);
+    let last = format!("{}{tail}", &first[..width - tail.len()]);
+    let (Ok(a), Ok(b)) = (first.parse::<u64>(), last.parse::<u64>()) else { return vec![s.to_string()] };
+    if b <= a || b - a >= 50 {
+        return vec![s.to_string()];
+    }
+    (a..=b).map(|n| format!("{prefix}{n:0width$}")).collect()
+}
+
+#[cfg(test)]
+mod catalog_range_tests {
+    use super::*;
+
+    fn with(catno: &str) -> Candidate {
+        let mut c = Candidate::new(crate::Source::Musicbrainz, "x", "X", "Y");
+        c.catalog_number = Some(catno.into());
+        c
+    }
+
+    // CandidateTests.rangesAndJoinersExpandForMatching
+    #[test]
+    fn ranges_and_joiners_expand_for_matching() {
+        let box_set = with("ESSD-90109/13 & ESSG-90114/17");
+        assert_eq!(
+            box_set.matching_catalog_numbers(),
+            [
+                "ESSD-90109",
+                "ESSD-90110",
+                "ESSD-90111",
+                "ESSD-90112",
+                "ESSD-90113",
+                "ESSG-90114",
+                "ESSG-90115",
+                "ESSG-90116",
+                "ESSG-90117"
+            ]
+        );
+        assert_eq!(box_set.catalog_numbers(), ["ESSD-90109/13 & ESSG-90114/17"], "tags keep the release's spelling");
+        assert_eq!(
+            with("ESSD-90109/13 • ESSG-90114/17").matching_catalog_numbers(),
+            box_set.matching_catalog_numbers(),
+            "MusicBrainz joins them with a bullet"
+        );
+        assert_eq!(
+            with("TOGE-12061~3, B0035163-06").matching_catalog_numbers(),
+            ["TOGE-12061", "TOGE-12062", "TOGE-12063", "B0035163-06"]
+        );
+        assert_eq!(with("ABC-0098/101").matching_catalog_numbers(), ["ABC-0098", "ABC-0099", "ABC-0100", "ABC-0101"]);
+        for odd in ["AS-57 / B0009784-02", "SRCS 1234/0", "X-1/999"] {
+            assert_eq!(with(odd).matching_catalog_numbers(), [odd], "{odd}");
+        }
     }
 }

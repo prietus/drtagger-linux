@@ -83,6 +83,11 @@ fn declared_total(r: &AlbumRecord) -> Option<i64> {
     r.detected().and_then(|d| d.disc_position()).and_then(|p| p.1).map(i64::from)
 }
 
+/// The catalog number a SACD's master TOC gives the disc itself.
+fn sacd_disc_catalog(r: &AlbumRecord) -> String {
+    r.detected().and_then(|d| d.sacd).map(|s| trim_spaces(&s.disc_catalog_number).to_string()).unwrap_or_default()
+}
+
 fn folder_name(r: &AlbumRecord) -> String {
     r.detected().map_or_else(|| r.display_title.clone(), |d| d.folder_name())
 }
@@ -211,8 +216,19 @@ impl Queue {
     fn assign(&mut self, group: &[usize]) {
         let id = new_id();
         let mut ordered = group.to_vec();
+        // SACDs that do not number themselves (each "disc 1 of 1", as in
+        // some Esoteric boxes) still carry consecutive catalog numbers
+        // (ESSD-90109, -90110…): the box's order.
+        let catalogs: Vec<String> = group.iter().map(|&i| sacd_disc_catalog(&self.all[i])).collect();
+        let by_catalog =
+            group.iter().all(|&i| self.all[i].kind == AlbumKind::SacdIso && disc_number(&self.all[i]).is_none())
+                && catalogs.iter().all(|c| !c.is_empty())
+                && catalogs.iter().collect::<HashSet<_>>().len() == catalogs.len();
         ordered.sort_by(|&a, &b| {
             let (ra, rb) = (&self.all[a], &self.all[b]);
+            if by_catalog {
+                return librarykit::natural_cmp(&sacd_disc_catalog(ra), &sacd_disc_catalog(rb));
+            }
             let (pa, pb) = (disc_number(ra).unwrap_or(i64::MAX), disc_number(rb).unwrap_or(i64::MAX));
             pa.cmp(&pb).then_with(|| librarykit::natural_cmp(&ra.display_title, &rb.display_title))
         });
@@ -519,6 +535,53 @@ mod tests {
         d.extend(400u32.to_le_bytes());
         d.extend([0u8; 400]);
         d
+    }
+
+    fn sacd_record(name: &str, disc_catalog: &str) -> AlbumRecord {
+        let mut album = librarykit::DetectedAlbum::new(
+            Path::new(&format!("/box/{name}/{name}.iso")),
+            AlbumKind::SacdIso,
+            vec![],
+            vec![],
+        );
+        album.sacd = Some(librarykit::SACDInfo {
+            album_set_size: 1,
+            album_sequence_number: 1,
+            album_catalog_number: "028948210848".into(),
+            disc_catalog_number: format!("{disc_catalog}      "),
+            disc_date: None,
+            locale_language: "en".into(),
+            character_set_code: 2,
+            album_title: Some(name.into()),
+            album_artist: None,
+            disc_title: Some(name.into()),
+            disc_artist: None,
+            areas: vec![],
+        });
+        AlbumRecord::new(&album, &[], 1)
+    }
+
+    // Grouped by hand, SACDs that each say "disc 1 of 1" follow their
+    // catalog numbers (an Esoteric box), not their titles.
+    #[test]
+    fn unnumbered_sacds_are_ordered_by_catalog() {
+        let store = Store::open_in_memory().unwrap();
+        let discs = [
+            ("Cavalleria Rusticana", "ESSG-90116"),
+            ("Die Zauberflote 2", "ESSD-90110"),
+            ("Der Freischutz", "ESSD-90112"),
+            ("Die Zauberflote 1", "ESSD-90109"),
+        ];
+        for (name, cat) in discs {
+            store.save(&sacd_record(name, cat)).unwrap();
+        }
+        let paths: Vec<PathBuf> = store.all().unwrap().into_iter().map(|r| r.path).collect();
+        group(&store, &paths).unwrap();
+        let mut all = store.all().unwrap();
+        all.sort_by_key(|r| r.set_position);
+        let order: Vec<String> = all.iter().map(|r| r.display_title.clone()).collect();
+        assert_eq!(order, ["Die Zauberflote 1", "Die Zauberflote 2", "Der Freischutz", "Cavalleria Rusticana"]);
+        assert_eq!(all.iter().map(|r| r.set_position).collect::<Vec<_>>(), [Some(1), Some(2), Some(3), Some(4)]);
     }
 
     // LibraryControllerTests.foldersTaggedWithOneReleaseBecomeASet

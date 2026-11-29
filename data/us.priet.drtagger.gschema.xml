@@ -52,6 +52,7 @@
     </key>
     <key name="save-cover-file" type="b"><default>true</default></key>
     <key name="genres-from-discogs" type="b"><default>true</default></key>
+    <key name="musicbrainz-ids-for-discogs" type="b"><default>true</default></key>
     <key name="compute-replaygain" type="b"><default>true</default></key>
 
     <!-- Advanced -->

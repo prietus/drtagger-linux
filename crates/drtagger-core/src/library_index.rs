@@ -120,7 +120,7 @@ impl LibraryIndex {
             &stored.entries,
             key.as_deref(),
             c.barcode.as_deref(),
-            &c.catalog_numbers(),
+            &c.matching_catalog_numbers(),
             excluding,
         )
     }

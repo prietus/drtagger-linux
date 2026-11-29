@@ -148,6 +148,37 @@ impl MusicBrainzClient {
             .collect()
     }
 
+    /// MusicBrainz releases linking to a Discogs release (the reverse of
+    /// `discogs_release_ids`). A Discogs release nobody linked answers 404,
+    /// which is just "none".
+    pub fn release_ids_for_discogs(&self, discogs_release_id: &str) -> Result<Vec<String>> {
+        let resource = format!("https://www.discogs.com/release/{discogs_release_id}");
+        let url =
+            with_query(&format!("{BASE}url"), &[("resource", &resource), ("inc", "release-rels"), ("fmt", "json")]);
+        match self.send(&url) {
+            Ok(data) => Ok(Self::release_ids_from_url_lookup(&data)),
+            Err(ProviderError::Http(404)) => Ok(vec![]),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn release_ids_from_url_lookup(data: &[u8]) -> Vec<String> {
+        let Ok(root) = serde_json::from_slice::<serde_json::Value>(data) else { return vec![] };
+        let Some(rels) = root.get("relations").and_then(|r| r.as_array()) else { return vec![] };
+        let mut ids: Vec<String> = vec![];
+        for r in rels {
+            if r.get("target-type").and_then(|t| t.as_str()) != Some("release") {
+                continue;
+            }
+            if let Some(id) = r.get("release").and_then(|r| r.get("id")).and_then(|i| i.as_str())
+                && !ids.iter().any(|x| x == id)
+            {
+                ids.push(id.to_string());
+            }
+        }
+        ids
+    }
+
     pub fn decode_release(data: &[u8]) -> Result<Candidate> {
         let release: MBRelease = serde_json::from_slice(data)?;
         Ok(to_candidate(release, None))
@@ -679,5 +710,7 @@ mod tests {
     fn discogs_links() {
         let rels = br#"{"relations":[{"type":"amazon asin","url":{"resource":"https://www.amazon.com/x"}},{"type":"discogs","url":{"resource":"https://www.discogs.com/release/406222"}},{"type":"discogs","url":{"resource":"https://www.discogs.com/es/release/123-Some-Title"}}]}"#;
         assert_eq!(MusicBrainzClient::discogs_ids_from_url_rels(rels), ["406222", "123"]);
+        let lookup = br#"{"id":"u1","resource":"https://www.discogs.com/release/406222","relations":[{"type":"discogs","target-type":"release","release":{"id":"mb-a","title":"x"}},{"type":"discogs","target-type":"release-group","release_group":{"id":"rg"}},{"type":"discogs","target-type":"release","release":{"id":"mb-b"}}]}"#;
+        assert_eq!(MusicBrainzClient::release_ids_from_url_lookup(lookup), ["mb-a", "mb-b"]);
     }
 }
