@@ -49,8 +49,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # drtagger-x86_64.flatpak → drtagger-0.1.0-x86_64.flatpak
-          for f in bundles/*.flatpak; do mv "$f" "${f%-*}-${GITHUB_REF_NAME#v}-${f##*-}"; done
+          # Unversioned names (drtagger-x86_64.flatpak) keep the README's
+          # releases/latest/download links valid from one release to the next.
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
             --title "drtagger ${GITHUB_REF_NAME#v}" --notes "Flatpak bundles for x86_64 and aarch64." \
             bundles/*.flatpak

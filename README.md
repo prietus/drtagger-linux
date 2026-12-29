@@ -40,16 +40,34 @@ Providers; many Japanese and SACD editions are only on Discogs.
 
 ## Installing
 
-Download the bundle for your architecture (`drtagger-<version>-x86_64.flatpak`
-or `-aarch64.flatpak`) from the
-[latest release](https://github.com/prietus/drtagger-linux/releases/latest)
-and install it; the GNOME runtime comes from Flathub:
+drtagger is distributed as a Flatpak bundle attached to each
+[release](https://github.com/prietus/drtagger-linux/releases/latest), for
+x86_64 (most PCs) and aarch64 (ARM machines, such as a Linux VM on an
+Apple Silicon Mac).
 
-```sh
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user drtagger-0.1.0-x86_64.flatpak
-flatpak run us.priet.drtagger
-```
+1. Install Flatpak if your distribution does not have it already: see
+   [flatpak.org/setup](https://flatpak.org/setup/) (on most it is
+   `flatpak` in the package manager; GNOME and KDE distributions usually
+   ship it).
+2. Download and install the bundle for your machine. `uname -m` prints
+   `x86_64` or `aarch64`; the commands below pick it for you. The GNOME
+   runtime the app needs comes from Flathub, added here if it is missing:
+
+   ```sh
+   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+   curl -LO https://github.com/prietus/drtagger-linux/releases/latest/download/drtagger-$(uname -m).flatpak
+   flatpak install --user drtagger-$(uname -m).flatpak
+   ```
+
+   Or download the `.flatpak` file from the release page and open it with
+   GNOME Software or KDE Discover.
+3. Start **drtagger** from the applications menu, or run
+   `flatpak run us.priet.drtagger`.
+
+A bundle does not update itself: to update, download the new release's
+bundle and install it the same way. To remove the app:
+`flatpak uninstall --user us.priet.drtagger` (add `--delete-data` to remove
+its settings and queue as well).
 
 To build the bundle yourself: `scripts/release.sh` (needs `flatpak-builder`;
 it fetches the GNOME 50 SDK and builds offline from pinned sources).
