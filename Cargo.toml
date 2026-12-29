@@ -32,12 +32,6 @@ tempfile = "3"
 sha2 = "0.11"
 imagesize = "0.15"
 hex = "0.4"
-# Pre-generated bindings for the ICU major in RUST_ICU_MAJOR_VERSION_NUMBER
-# (scripts/vm.sh and the Flatpak manifest set it): no bindgen, so no
-# libclang is needed (the GNOME SDK has none).
-rust_icu_utrans = { version = "5.8", default-features = false, features = ["renaming", "icu_version_in_env"] }
-rust_icu_ustring = { version = "5.8", default-features = false, features = ["renaming", "icu_version_in_env"] }
-rust_icu_sys = { version = "5.8", default-features = false, features = ["renaming", "icu_version_in_env"] }
 crc32fast = "1"
 rayon = "1"
 libc = "0.2"

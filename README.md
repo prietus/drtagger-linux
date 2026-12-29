@@ -41,11 +41,12 @@ Providers; many Japanese and SACD editions are only on Discogs.
 ## Installing
 
 Download the bundle for your architecture (`drtagger-<version>-x86_64.flatpak`
-or `-aarch64.flatpak`) from a release, or from the artifacts of the latest
-[Flatpak workflow run](https://github.com/prietus/drtagger-linux/actions/workflows/flatpak.yml),
+or `-aarch64.flatpak`) from the
+[latest release](https://github.com/prietus/drtagger-linux/releases/latest)
 and install it; the GNOME runtime comes from Flathub:
 
 ```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user drtagger-0.1.0-x86_64.flatpak
 flatpak run us.priet.drtagger
 ```
@@ -60,7 +61,6 @@ Requirements: Rust stable, GTK ≥ 4.22, libadwaita ≥ 1.9, `blueprint-compiler
 drives and `scripts/fetch-models.sh` for the recognition models.
 
 ```sh
-export RUST_ICU_MAJOR_VERSION_NUMBER=$(pkg-config --modversion icu-i18n | cut -d. -f1)
 cargo build -p drtagger -p drtagger-cli
 glib-compile-schemas --targetdir=target/schemas data
 GSETTINGS_SCHEMA_DIR=target/schemas target/debug/drtagger

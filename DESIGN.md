@@ -415,8 +415,9 @@ listed here for the Mac app:
     GPL result), ONNX Runtime 1.31 per architecture (pyke's raw-LZMA2 tar,
     unpacked with xz), the five models; translations kept in the app
     (`separate-locales: false`, a bundle carries no Locale extension).
-    ICU through rust_icu's pre-generated bindings for
-    RUST_ICU_MAJOR_VERSION_NUMBER (the SDK has no libclang for bindgen).
+    ICU through splitkit's own three-function binding, named by build.rs
+    from the version pkg-config reports (no bindgen: the SDK has no
+    libclang, and no environment variable to set).
     Inside the sandbox originals go to the host trash through the Trash
     portal (`drtagger-core::trash`) and the login item through the
     Background portal. Licences: THIRD_PARTY_NOTICES.md, the LGPL texts and

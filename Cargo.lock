@@ -2423,77 +2423,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rust_icu_common"
-version = "5.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "336ec4aad4d33540be93f536d1fcc9ac8296eca21095c02dfaa7e5a6b6ff9d90"
-dependencies = [
- "anyhow",
- "rust_icu_sys",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "rust_icu_release"
-version = "5.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adff2447072626b05450f000578265104ba9df89e67e781ee54add74abed97e8"
-dependencies = [
- "anyhow",
-]
-
-[[package]]
-name = "rust_icu_sys"
-version = "5.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bf2afe1327bd09e8d50bcf8abcea97410a10b2f10b932e994abad414038a711"
-dependencies = [
- "anyhow",
- "lazy_static",
- "libc",
- "paste",
- "rust_icu_release",
-]
-
-[[package]]
-name = "rust_icu_uenum"
-version = "5.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "922df640912e383005ecf59ed6e7f7357a3e2bf125b35bc608f9eaae60eff926"
-dependencies = [
- "paste",
- "rust_icu_common",
- "rust_icu_sys",
-]
-
-[[package]]
-name = "rust_icu_ustring"
-version = "5.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78e6ff3c2659716ab72ca66fcbddc9e7982a7de7ec6b691e761b5aa34f53c690"
-dependencies = [
- "log",
- "paste",
- "rust_icu_common",
- "rust_icu_sys",
-]
-
-[[package]]
-name = "rust_icu_utrans"
-version = "5.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b9d2db5b7d5cc182562990161cab7544a8c320a55f545555af2ac2b1eaa0970"
-dependencies = [
- "anyhow",
- "log",
- "paste",
- "rust_icu_common",
- "rust_icu_sys",
- "rust_icu_uenum",
- "rust_icu_ustring",
-]
-
-[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2778,10 +2707,8 @@ dependencies = [
  "libc",
  "librarykit",
  "md-5",
+ "pkg-config",
  "regex",
- "rust_icu_sys",
- "rust_icu_ustring",
- "rust_icu_utrans",
  "serde",
  "serde_json",
  "tempfile",

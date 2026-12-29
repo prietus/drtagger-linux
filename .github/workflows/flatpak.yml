@@ -3,7 +3,7 @@ name: Flatpak
 # Builds the Flatpak for both architectures from build-aux/us.priet.drtagger.json
 # (offline: crates from build-aux/cargo-sources.json, FFmpeg, ONNX Runtime and
 # the models pinned by sha256) and keeps the bundles as artifacts. A tag
-# v* attaches them to a draft release.
+# v* publishes a release with both bundles.
 
 on:
   push:
@@ -45,10 +45,12 @@ jobs:
         with:
           path: bundles
           merge-multiple: true
-      - name: Draft release with the bundles
+      - name: Release with the bundles
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft \
+          # drtagger-x86_64.flatpak → drtagger-0.1.0-x86_64.flatpak
+          for f in bundles/*.flatpak; do mv "$f" "${f%-*}-${GITHUB_REF_NAME#v}-${f##*-}"; done
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
             --title "drtagger ${GITHUB_REF_NAME#v}" --notes "Flatpak bundles for x86_64 and aarch64." \
             bundles/*.flatpak

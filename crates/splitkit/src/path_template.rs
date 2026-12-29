@@ -3,8 +3,6 @@
 //! decorations left dangling by empty values ("()", " - ") are removed.
 
 use regex::Regex;
-use rust_icu_sys::UTransDirection;
-use rust_icu_utrans::UTransliterator;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
@@ -71,9 +69,7 @@ const REPLACEMENTS: &[(&str, &str)] = &[
 ];
 
 fn transform(id: &str, s: &str) -> String {
-    UTransliterator::new(id, None, UTransDirection::UTRANS_FORWARD)
-        .and_then(|t| t.transliterate(s))
-        .unwrap_or_else(|_| s.to_string())
+    crate::icu::transliterate(id, s).unwrap_or_else(|| s.to_string())
 }
 
 /// Swift's `CharacterSet.whitespaces` for trimming.

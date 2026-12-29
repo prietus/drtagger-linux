@@ -20,7 +20,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 # The graphical session's sockets, so SSH-launched processes reach the
 # compositor, the session bus and the keyring.
-SESSION_ENV="export LANG=en_US.UTF-8 XDG_RUNTIME_DIR=/run/user/\$(id -u) WAYLAND_DISPLAY=$WAYLAND DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$(id -u)/bus GSETTINGS_SCHEMA_DIR=\$PWD/target/schemas RUST_ICU_MAJOR_VERSION_NUMBER=\$(pkg-config --modversion icu-i18n | cut -d. -f1)"
+SESSION_ENV="export LANG=en_US.UTF-8 XDG_RUNTIME_DIR=/run/user/\$(id -u) WAYLAND_DISPLAY=$WAYLAND DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$(id -u)/bus GSETTINGS_SCHEMA_DIR=\$PWD/target/schemas"
 
 sync() {
     rsync -a --delete \

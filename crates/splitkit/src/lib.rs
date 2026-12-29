@@ -4,6 +4,7 @@
 //! so the FLAC files are byte-identical.
 
 mod ffmpeg;
+mod icu;
 mod path_template;
 mod pcm;
 pub mod provisional_tags;

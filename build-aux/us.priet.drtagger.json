@@ -58,8 +58,7 @@
         "env": {
           "CARGO_HOME": "/run/build/drtagger/cargo",
           "ORT_LIB_LOCATION": "/run/build/drtagger/onnxruntime",
-          "CARGO_NET_OFFLINE": "true",
-          "RUST_ICU_MAJOR_VERSION_NUMBER": "77"
+          "CARGO_NET_OFFLINE": "true"
         }
       },
       "build-commands": [
@@ -71,7 +70,7 @@
         "install -Dm644 data/us.priet.drtagger.desktop -t /app/share/applications",
         "install -Dm644 data/us.priet.drtagger.metainfo.xml -t /app/share/metainfo",
         "for s in 128 256 512; do install -Dm644 data/icons/hicolor/${s}x${s}/apps/us.priet.drtagger.png -t /app/share/icons/hicolor/${s}x${s}/apps; done",
-        "for mo in target/release/build/drtagger-*/out/locale/*/LC_MESSAGES/drtagger.mo; do lang=$(basename $(dirname $(dirname $mo))); install -Dm644 $mo /app/share/locale/$lang/LC_MESSAGES/drtagger.mo; done",
+        "for po in po/*.po; do lang=$(basename $po .po); install -d /app/share/locale/$lang/LC_MESSAGES; msgfmt --check-format -o /app/share/locale/$lang/LC_MESSAGES/drtagger.mo $po; done",
         "mkdir -p /app/share/drtagger && cp -r models /app/share/drtagger/models",
         "install -Dm644 LICENSE THIRD_PARTY_NOTICES.md -t /app/share/licenses/us.priet.drtagger && install -Dm644 crates/dstkit/LICENSE /app/share/licenses/us.priet.drtagger/dstkit/LICENSE && install -Dm644 crates/chromaprintkit/vendor/chromaprint-1.5.1/LICENSE.md /app/share/licenses/us.priet.drtagger/chromaprint/LICENSE.md && install -Dm644 crates/chromaprintkit/vendor/chromaprint-1.5.1/kissfft/COPYING /app/share/licenses/us.priet.drtagger/kissfft/COPYING",
         "python3 scripts/crate-licenses.py cargo/vendor > /app/share/licenses/us.priet.drtagger/CRATE-LICENSES.txt"
